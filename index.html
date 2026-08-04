@@ -92,6 +92,20 @@ a, button{font-family:inherit;}
   0%,100%{transform:translateY(0);} 20%{transform:translateY(-2.5px);} 40%{transform:translateY(2px);}
   60%{transform:translateY(-1.4px);} 80%{transform:translateY(1px);}
 }
+.flash-overlay{
+  position:fixed; inset:0; background:var(--brass-bright); opacity:0; pointer-events:none; z-index:50;
+  mix-blend-mode:screen;
+}
+.flash-overlay.strike{animation: strike 0.5s ease-out;}
+@keyframes strike{0%{opacity:0;} 8%{opacity:0.85;} 20%{opacity:0.1;} 35%{opacity:0.5;} 100%{opacity:0;}}
+.hero.shake{animation: shake 0.4s ease-out;}
+@keyframes shake{
+  0%,100%{transform:translate(0,0);} 20%{transform:translate(-4px,2px);} 40%{transform:translate(4px,-2px);}
+  60%{transform:translate(-3px,1px);} 80%{transform:translate(3px,-1px);}
+}
+.hero-glow-ray{position:absolute; inset:0; pointer-events:none; opacity:0;}
+.hero-glow-ray.on{animation: rayPulse 1.4s ease-in-out infinite;}
+@keyframes rayPulse{0%,100%{opacity:.18;} 50%{opacity:.42;}}
 
 /* ---------- NAV / APP SHELL ---------- */
 .shell{max-width:1080px; margin:0 auto; padding: 0 24px 120px;}
@@ -148,6 +162,14 @@ a, button{font-family:inherit;}
 }
 .mic-btn.listening{background:var(--good);}
 .mic-status{font-size:12px; color:var(--ivory-dim); margin-top:10px; font-family:'JetBrains Mono',monospace; min-height:16px;}
+.level-meter-wrap{width:100%; max-width:280px; margin-top:18px;}
+.level-meter-lbl{font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.1em; color:var(--ivory-dim); display:flex; justify-content:space-between; margin-bottom:6px;}
+.level-meter-track{height:8px; border-radius:4px; background:var(--wood-black); border:1px solid var(--line); overflow:hidden;}
+.level-meter-fill{height:100%; width:0%; background:linear-gradient(90deg, var(--good), var(--brass-bright), var(--warn)); transition:width .05s linear;}
+.level-hint{font-size:11px; color:var(--ivory-dim); margin-top:8px; line-height:1.5;}
+.fix-list{margin:0; padding-left:20px; color:var(--ivory-dim); font-size:13.5px; line-height:1.9;}
+.fix-list b{color:var(--ivory);}
+.fix-list code{background:var(--wood-black); padding:1px 6px; border-radius:4px; color:var(--brass-bright); font-family:'JetBrains Mono',monospace; font-size:12px;}
 
 .strings-list{display:flex; flex-direction:column; gap:8px;}
 .string-row{
@@ -213,6 +235,10 @@ input[type=range]::-webkit-slider-thumb{
 .stem-toggle{display:flex; gap:6px;}
 .stem-chip{padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; border:1px solid var(--line); cursor:pointer; color:var(--ivory-dim);}
 .stem-chip.on{border-color:var(--brass); color:var(--brass-bright); background:rgba(201,162,75,.1);}
+.mix-row{display:flex; gap:24px; padding:14px 26px; border-bottom:1px solid var(--line); background:rgba(0,0,0,.12); flex-wrap:wrap;}
+.mix-ch{display:flex; align-items:center; gap:12px; flex:1; min-width:200px;}
+.mix-lbl{font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.1em; color:var(--ivory-dim); white-space:nowrap; display:flex; gap:6px; width:110px;}
+.mix-lbl span{color:var(--brass-bright); font-weight:700;}
 
 .tempo-row{display:flex; align-items:center; gap:14px; padding:16px 26px; border-bottom:1px solid var(--line); background:rgba(0,0,0,.15);}
 .tempo-row .lbl{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ivory-dim); letter-spacing:.1em; white-space:nowrap;}
@@ -270,6 +296,16 @@ input[type=range]::-webkit-slider-thumb{
 .fretboard-wrap{padding:22px 26px; border-top:1px solid var(--line);}
 .fretboard-wrap svg{width:100%; height:auto; display:block;}
 
+.chord-timeline{display:flex; flex-wrap:wrap; gap:8px;}
+.tl-chip{
+  padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--panel);
+  cursor:pointer; transition:.15s; min-width:64px; text-align:center;
+}
+.tl-chip:hover{border-color:var(--brass);}
+.tl-chip .cn{font-family:'Fraunces',serif; font-weight:700; font-size:17px; color:var(--brass-bright);}
+.tl-chip .ct{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ivory-dim); margin-top:2px;}
+.tl-chip .cf{font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--amber); margin-top:2px; letter-spacing:.05em;}
+
 footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:12.5px; font-family:'JetBrains Mono',monospace;}
 </style>
 </head>
@@ -282,6 +318,7 @@ footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:1
   <h1>Hear it.<br><em>Play it.</em></h1>
   <p class="sub">A tuner, a metronome, and a practice player that follows the song for you — chords over the lyrics, tempo in your hands.</p>
 
+  <div class="hero-glow-ray" id="heroGlow" style="background:radial-gradient(circle at 50% 55%, rgba(232,150,60,0.5), transparent 55%);"></div>
   <div class="guitar-stage">
     <svg viewBox="0 0 400 420">
       <!-- body -->
@@ -347,8 +384,10 @@ footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:1
   <div class="hero-cta">
     <button class="btn primary" onclick="showTab('tuner')">Open the tuner</button>
     <button class="btn" onclick="showTab('practice')">Try a practice session</button>
+    <button class="btn" id="riffBtn" onclick="playEpicRiff()">🔊 Hit the riff again</button>
   </div>
 </section>
+<div class="flash-overlay" id="flashOverlay"></div>
 
 <!-- ============ APP SHELL ============ -->
 <div class="shell">
@@ -356,6 +395,7 @@ footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:1
     <div class="tab active" data-tab="tuner" onclick="showTab('tuner')">Tuner</div>
     <div class="tab" data-tab="metronome" onclick="showTab('metronome')">Metronome</div>
     <div class="tab" data-tab="practice" onclick="showTab('practice')">Practice</div>
+    <div class="tab" data-tab="analyze" onclick="showTab('analyze')">Analyze</div>
   </div>
 
   <!-- ---------------- TUNER ---------------- -->
@@ -388,11 +428,29 @@ footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:1
 
         <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎙 Start tuning</button>
         <div class="mic-status" id="micStatus">Microphone is off</div>
+
+        <div class="level-meter-wrap">
+          <div class="level-meter-lbl">INPUT LEVEL <span id="levelPct">0%</span></div>
+          <div class="level-meter-track"><div class="level-meter-fill" id="levelMeterFill"></div></div>
+          <div class="level-hint" id="levelHint">If this stays flat at 0% while you play, the mic isn't hearing you — check the troubleshooting note below.</div>
+        </div>
       </div>
 
       <div>
         <div class="strings-list" id="stringsList"></div>
       </div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <div class="section-label" style="margin-bottom:14px;">Not detecting your guitar? Check these in order</div>
+      <ol class="fix-list">
+        <li><b>Watch the input level meter above while you strum.</b> Flat at 0% = the mic isn't receiving audio at all → it's a permissions or device problem, not a pitch-detection problem. Any movement at all = the mic works, and it's a volume/threshold problem instead.</li>
+        <li><b>Browser mic permission.</b> Click the padlock/site-info icon in your address bar → confirm Microphone is set to "Allow" for this page, then reload and press Start tuning again.</li>
+        <li><b>Wrong input device.</b> If you have an audio interface or Bluetooth headset connected, your OS may default the browser to that instead of your laptop's built-in mic. Check System Settings → Sound → Input, or your OS's per-app microphone selector.</li>
+        <li><b>HTTPS / localhost requirement.</b> Browsers block <code>getUserMedia</code> on plain <code>http://</code> pages for anything other than localhost. If you're testing on a dev server, use <code>https://</code> or <code>http://localhost</code>, never a bare IP over http.</li>
+        <li><b>Distance and volume.</b> An acoustic through a laptop mic from more than ~30cm away is often too quiet for autocorrelation to lock on. Move the guitar closer to the mic, or plug an electric into an interface for a much cleaner signal.</li>
+        <li><b>Playing chords instead of single notes.</b> Pitch detection here (like most tuners) is built for one string ringing out at a time — a strummed chord will confuse it. Mute the other strings when tuning.</li>
+      </ol>
     </div>
   </div>
 
@@ -444,11 +502,18 @@ footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:1
           <span id="songMetaLine">Key of G · 92 BPM · 4/4</span>
         </div>
         <div class="transport">
-          <div class="stem-toggle">
-            <div class="stem-chip on" id="stemVocals" onclick="toggleStem('vocals',this)">VOCAL HUM</div>
-            <div class="stem-chip on" id="stemGuitar" onclick="toggleStem('guitar',this)">GUITAR</div>
-          </div>
           <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+        </div>
+      </div>
+
+      <div class="mix-row">
+        <div class="mix-ch">
+          <span class="mix-lbl">VOCAL <span id="volVocalPct">70%</span></span>
+          <input type="range" min="0" max="100" value="70" id="volVocal" oninput="setStemVolume('vocals',this.value)">
+        </div>
+        <div class="mix-ch">
+          <span class="mix-lbl">GUITAR <span id="volGuitarPct">70%</span></span>
+          <input type="range" min="0" max="100" value="70" id="volGuitar" oninput="setStemVolume('guitar',this.value)">
         </div>
       </div>
 
@@ -478,11 +543,112 @@ footer{text-align:center; padding:50px 20px; color:var(--ivory-dim); font-size:1
       </div>
     </div>
   </div>
+
+  <!-- ---------------- ANALYZE ---------------- -->
+  <div class="panel-view" id="view-analyze">
+    <div class="section-label">04 — Analyzer</div>
+    <h2 class="section-title">Upload a track, get its chords.</h2>
+    <p style="color:var(--ivory-dim); margin-top:-22px; margin-bottom:28px; max-width:620px; font-size:14.5px; line-height:1.6;">
+      This runs real signal processing in your browser on your own audio file: FFT → chroma (pitch-class) extraction → key detection → chord-template matching. It's genuine analysis, not a lookup table — which also means it's honest about its limits (see below). YouTube and Spotify import can't work here for legal/API reasons explained underneath; upload a file you already have instead.
+    </p>
+
+    <div class="card" style="text-align:center; padding:40px 28px;" id="uploadCard">
+      <input type="file" accept="audio/*" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
+      <div id="uploadPrompt">
+        <div style="font-size:34px;">🎵</div>
+        <div style="font-weight:700; margin:10px 0 4px;">Drop an MP3/WAV here, or</div>
+        <button class="btn primary" onclick="document.getElementById('fileInput').click()">Choose a file</button>
+        <div style="color:var(--ivory-dim); font-size:12px; margin-top:14px;">Works best on a solo guitar or a simple mix — dense full-band production will confuse the chord matcher, same as it would confuse a human ear without isolated tracks.</div>
+      </div>
+      <div id="analyzeProgress" style="display:none;">
+        <div class="mono" id="progressStageText" style="color:var(--brass-bright); font-weight:700; margin-bottom:14px;">Decoding audio…</div>
+        <div class="progress-track" style="border-radius:4px;"><div class="progress-fill" id="analyzeProgressFill" style="background:var(--amber);"></div></div>
+      </div>
+    </div>
+
+    <div class="card" id="analyzeResults" style="display:none; margin-top:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:10px; margin-bottom:18px;">
+        <div>
+          <div class="section-label" style="margin-bottom:4px;">Detected key</div>
+          <div style="font-size:26px; font-weight:700;" id="detectedKey">—</div>
+        </div>
+        <button class="btn" onclick="document.getElementById('fileInput').click()">Analyze another file</button>
+      </div>
+      <div class="section-label" style="margin-bottom:10px;">Chord timeline</div>
+      <div id="chordTimeline" class="chord-timeline"></div>
+      <div class="section-label" style="margin:26px 0 10px;">Why these chords fit</div>
+      <div id="functionExplain" style="color:var(--ivory-dim); font-size:14px; line-height:1.7;"></div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <div class="section-label" style="margin-bottom:14px;">Why isn't there a YouTube / Spotify box here?</div>
+      <p style="color:var(--ivory-dim); font-size:13.5px; line-height:1.8; margin:0;">
+        <b style="color:var(--ivory);">YouTube:</b> downloading audio from YouTube without a license violates its Terms of Service, and doing it reliably requires a server-side extraction service, not something a browser page can do on its own.<br><br>
+        <b style="color:var(--ivory);">Spotify:</b> this isn't a difficulty problem, it's a platform wall — the Spotify Web API only ever exposes short preview clips (and even that access has been tightened), never full track audio, to any third-party app. There's no API key or workaround that unlocks it; Spotify's own apps are the only place full playback happens.<br><br>
+        The practical path: let users upload files they already own (what this tab does), and treat YouTube import as a future feature that needs its own backend service with proper licensing, not a browser feature.
+      </p>
+    </div>
+  </div>
 </div>
 
 <footer>FRETFLOW — prototype build · tuner uses your live microphone, nothing is recorded or uploaded</footer>
 
 <script>
+/* =================================================================
+   HERO — strike moment + distorted power-chord riff
+================================================================= */
+let heroCtx;
+function makeDistortionCurve(amount){
+  const n=44100, curve=new Float32Array(n), deg=Math.PI/180;
+  for(let i=0;i<n;i++){
+    const x=i*2/n-1;
+    curve[i]=(3+amount)*x*20*deg/(Math.PI+amount*Math.abs(x));
+  }
+  return curve;
+}
+function powerChord(ctx, dest, rootFreq, startTime, dur){
+  [1, 1.5, 2].forEach((mult,i)=>{ // root, fifth, octave — a real power-chord interval stack
+    const osc = ctx.createOscillator();
+    osc.type='sawtooth';
+    osc.frequency.value = rootFreq*mult;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(0.22/(i+1), startTime+0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime+dur);
+    osc.connect(gain); gain.connect(dest);
+    osc.start(startTime); osc.stop(startTime+dur+0.05);
+  });
+}
+function playEpicRiff(){
+  const hero = document.querySelector('.hero');
+  hero.classList.remove('shake'); void hero.offsetWidth; hero.classList.add('shake');
+  const flash = document.getElementById('flashOverlay');
+  flash.classList.remove('strike'); void flash.offsetWidth; flash.classList.add('strike');
+  document.getElementById('heroGlow').classList.add('on');
+
+  if(!heroCtx) heroCtx = new (window.AudioContext||window.webkitAudioContext)();
+  const ctx = heroCtx;
+  const distortion = ctx.createWaveShaper();
+  distortion.curve = makeDistortionCurve(38);
+  distortion.oversample = '4x';
+  const toneFilter = ctx.createBiquadFilter();
+  toneFilter.type='lowpass'; toneFilter.frequency.value=2800;
+  const master = ctx.createGain(); master.gain.value=0.5;
+  distortion.connect(toneFilter); toneFilter.connect(master); master.connect(ctx.destination);
+
+  // riff: E5 - E5 - G5 - A5 - G5 - E5 (classic descending power-chord phrase), eighth-note pocket
+  const riff = [82.41, 82.41, 98.00, 110.00, 98.00, 82.41, 73.42, 82.41];
+  const noteDur = 0.16;
+  let t = ctx.currentTime + 0.02;
+  riff.forEach((freq)=>{
+    powerChord(ctx, distortion, freq, t, noteDur*1.4);
+    t += noteDur;
+  });
+  setTimeout(()=>document.getElementById('heroGlow').classList.remove('on'), riff.length*noteDur*1000+600);
+}
+// fire once, timed to land right as the last guitar part locks into place
+window.addEventListener('load', ()=>{ setTimeout(playEpicRiff, 1750); });
+
 /* =================================================================
    TAB SWITCHING
 ================================================================= */
@@ -608,6 +774,8 @@ function stopMic(){
   document.getElementById('centsReadout').textContent='\u00A0';
   document.getElementById('needle').style.transform='rotate(0deg)';
   document.querySelectorAll('.string-row').forEach(r=>r.classList.remove('active'));
+  document.getElementById('levelMeterFill').style.width='0%';
+  document.getElementById('levelPct').textContent='0%';
 }
 
 function autoCorrelate(buf, sampleRate){
@@ -615,7 +783,16 @@ function autoCorrelate(buf, sampleRate){
   let rms=0;
   for(let i=0;i<SIZE;i++){ rms += buf[i]*buf[i]; }
   rms = Math.sqrt(rms/SIZE);
-  if(rms < 0.01) return -1;
+
+  // drive the visible level meter regardless of whether we can pitch-detect,
+  // so the user can see the mic is live even before a clean note is found
+  const pct = Math.min(100, Math.round(rms*400));
+  const fillEl = document.getElementById('levelMeterFill');
+  const pctEl = document.getElementById('levelPct');
+  if(fillEl){ fillEl.style.width = pct+'%'; }
+  if(pctEl){ pctEl.textContent = pct+'%'; }
+
+  if(rms < 0.0025) return -1; // lowered from 0.01 — was rejecting quieter acoustic signals
 
   let r1=0, r2=SIZE-1, thresh=0.2;
   for(let i=0;i<SIZE/2;i++){ if(Math.abs(buf[i])<thresh){ r1=i; break; } }
@@ -750,8 +927,12 @@ const SONG = {
 };
 
 let songPos=0, songDuration=64, songTimer=null, songPlaying=false, playbackTempo=1.0;
-let sctx, gainVocal, gainGuitar, oscNodes=[];
-const stems = {vocals:true, guitar:true};
+let sctx, oscNodes=[];
+const stems = {vocals:0.70, guitar:0.70};
+function setStemVolume(name, v){
+  stems[name] = v/100;
+  document.getElementById(name==='vocals'?'volVocalPct':'volGuitarPct').textContent = v+'%';
+}
 
 function buildLyricDOM(){
   const scroll = document.getElementById('lyricScroll');
@@ -860,31 +1041,41 @@ function setPlaybackTempo(v){
 
 const CHORD_FREQS = {G:196.00, D:293.66, Em:164.81, C:261.63, D4:293.66};
 function pluckChord(chord){
-  if(!stems.guitar) return;
+  if(stems.guitar<=0) return;
   if(!sctx) sctx = new (window.AudioContext||window.webkitAudioContext)();
   const base = CHORD_FREQS[chord]||196;
+  const peak = 0.10 * stems.guitar;
   [1, 1.25, 1.5].forEach((mult,i)=>{
     const osc = sctx.createOscillator();
     const gain = sctx.createGain();
     osc.type='triangle';
     osc.frequency.value = base*mult;
-    gain.gain.setValueAtTime(0.001, sctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.08, sctx.currentTime+0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, sctx.currentTime + 0.9);
+    gain.gain.setValueAtTime(0.0001, sctx.currentTime);
+    gain.gain.linearRampToValueAtTime(peak, sctx.currentTime+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, sctx.currentTime + 0.9);
     osc.connect(gain); gain.connect(sctx.destination);
     osc.start(sctx.currentTime+i*0.01); osc.stop(sctx.currentTime+1);
   });
 }
-function hum(){
-  if(!stems.vocals) return;
+// melody notes for the demo vocal line — walks the chord tones so it's audibly
+// singing "over" the chord changes rather than a flat drone
+const VOCAL_MELODY = {G:392.00, D:293.66, Em:329.63, C:392.00};
+function hum(chord){
+  if(stems.vocals<=0) return;
   if(!sctx) sctx = new (window.AudioContext||window.webkitAudioContext)();
+  const freq = VOCAL_MELODY[chord] || 330;
+  const peak = 0.09 * stems.vocals;
   const osc = sctx.createOscillator(); const gain = sctx.createGain();
-  osc.type='sine'; osc.frequency.value = 220;
+  osc.type='sine'; osc.frequency.value = freq;
+  const vib = sctx.createOscillator(); const vibGain = sctx.createGain();
+  vib.frequency.value = 5.5; vibGain.gain.value = 4; // light vibrato so it reads as a voice, not a tone generator
+  vib.connect(vibGain); vibGain.connect(osc.frequency);
   gain.gain.setValueAtTime(0.0001, sctx.currentTime);
-  gain.gain.linearRampToValueAtTime(0.03, sctx.currentTime+0.15);
-  gain.gain.exponentialRampToValueAtTime(0.0001, sctx.currentTime+1.6);
+  gain.gain.linearRampToValueAtTime(peak, sctx.currentTime+0.12);
+  gain.gain.setValueAtTime(peak, sctx.currentTime+0.7);
+  gain.gain.exponentialRampToValueAtTime(0.0001, sctx.currentTime+1.4);
   osc.connect(gain); gain.connect(sctx.destination);
-  osc.start(); osc.stop(sctx.currentTime+1.7);
+  vib.start(); osc.start(); vib.stop(sctx.currentTime+1.4); osc.stop(sctx.currentTime+1.4);
 }
 
 let strumIdx=0, chordIdx=0;
@@ -918,9 +1109,9 @@ function songStep(){
         pluckChord(chordName);
         drawFretboard(chordName);
       }
+      if(songPos % 2 === 0) hum(chordName);
     }
   }
-  if(songPos % 4 === 0) hum();
 
   // strum row animation
   strumIdx = (strumIdx+1) % SONG.strum.length;
@@ -943,6 +1134,254 @@ function seekTrack(e){
   const rect = track.getBoundingClientRect();
   const pct = (e.clientX-rect.left)/rect.width;
   songPos = Math.round(pct*songDuration);
+}
+
+/* =================================================================
+   REAL CHORD ANALYZER — FFT -> chroma -> key detection -> chord match
+   Runs entirely client-side on the uploaded file. This is genuine DSP
+   (pitch-class template matching), not an ML model and not a lookup
+   table, so treat the output as a strong first draft, not ground truth.
+================================================================= */
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+// compact radix-2 Cooley-Tukey FFT (in-place, real+imag arrays, length must be power of 2)
+function fft(re, im){
+  const n = re.length;
+  for(let i=1,j=0;i<n;i++){
+    let bit=n>>1;
+    for(;j&bit;bit>>=1) j^=bit;
+    j^=bit;
+    if(i<j){ [re[i],re[j]]=[re[j],re[i]]; [im[i],im[j]]=[im[j],im[i]]; }
+  }
+  for(let len=2; len<=n; len<<=1){
+    const ang = -2*Math.PI/len;
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for(let i=0;i<n;i+=len){
+      let curWr=1, curWi=0;
+      for(let j=0;j<len/2;j++){
+        const ur=re[i+j], ui=im[i+j];
+        const vr=re[i+j+len/2]*curWr - im[i+j+len/2]*curWi;
+        const vi=re[i+j+len/2]*curWi + im[i+j+len/2]*curWr;
+        re[i+j]=ur+vr; im[i+j]=ui+vi;
+        re[i+j+len/2]=ur-vr; im[i+j+len/2]=ui-vi;
+        const nWr = curWr*wr - curWi*wi, nWi = curWr*wi + curWi*wr;
+        curWr=nWr; curWi=nWi;
+      }
+    }
+  }
+}
+
+function chromaForFrame(samples, sampleRate){
+  const N = samples.length;
+  const re = new Float32Array(N), im = new Float32Array(N);
+  for(let i=0;i<N;i++){
+    const w = 0.5 - 0.5*Math.cos(2*Math.PI*i/(N-1)); // Hann window
+    re[i] = samples[i]*w;
+  }
+  fft(re, im);
+  const chroma = new Float32Array(12);
+  const minBin = Math.max(1, Math.floor(60 * N/sampleRate));   // ~60Hz floor
+  const maxBin = Math.min(N/2, Math.floor(1200 * N/sampleRate)); // ~1200Hz ceiling
+  for(let k=minBin;k<maxBin;k++){
+    const mag = Math.sqrt(re[k]*re[k]+im[k]*im[k]);
+    const freq = k*sampleRate/N;
+    const midi = 69+12*Math.log2(freq/440);
+    const pc = ((Math.round(midi)%12)+12)%12;
+    chroma[pc]+=mag;
+  }
+  const sum = chroma.reduce((a,b)=>a+b,0) || 1;
+  for(let i=0;i<12;i++) chroma[i]/=sum;
+  return chroma;
+}
+
+const MAJ_TEMPLATE = [1,0,0,0,0.85,0,0,0.7,0,0,0,0];
+const MIN_TEMPLATE = [1,0,0,0.85,0,0,0,0.7,0,0,0,0];
+function rotate(arr,n){ const o=new Array(12); for(let i=0;i<12;i++) o[(i+n)%12]=arr[i]; return o; }
+function cosine(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<12;i++){dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i];} return dot/(Math.sqrt(na*nb)||1); }
+
+function matchChord(chroma){
+  let best=null, bestScore=-1;
+  for(let root=0;root<12;root++){
+    const maj = rotate(MAJ_TEMPLATE, root);
+    const min = rotate(MIN_TEMPLATE, root);
+    const sMaj = cosine(chroma, maj), sMin = cosine(chroma, min);
+    if(sMaj>bestScore){ bestScore=sMaj; best={root, quality:'maj'}; }
+    if(sMin>bestScore){ bestScore=sMin; best={root, quality:'min'}; }
+  }
+  return {...best, score:bestScore};
+}
+
+const KK_MAJOR = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+const KK_MINOR = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function pearson(a,b){
+  const ma=a.reduce((x,y)=>x+y,0)/12, mb=b.reduce((x,y)=>x+y,0)/12;
+  let num=0, da=0, db=0;
+  for(let i=0;i<12;i++){ num+=(a[i]-ma)*(b[i]-mb); da+=(a[i]-ma)**2; db+=(b[i]-mb)**2; }
+  return num/(Math.sqrt(da*db)||1);
+}
+function detectKey(totalChroma){
+  let best=null, bestScore=-Infinity;
+  for(let root=0;root<12;root++){
+    const maj = rotate(KK_MAJOR, root), min = rotate(KK_MINOR, root);
+    const sMaj = pearson(totalChroma, maj), sMin = pearson(totalChroma, min);
+    if(sMaj>bestScore){ bestScore=sMaj; best={root, mode:'major'}; }
+    if(sMin>bestScore){ bestScore=sMin; best={root, mode:'minor'}; }
+  }
+  return best;
+}
+
+const MAJOR_DEGREES = {0:'I',2:'ii',4:'iii',5:'IV',7:'V',9:'vi',11:'vii°'};
+const MINOR_DEGREES = {0:'i',2:'ii°',3:'III',5:'iv',7:'v',8:'VI',10:'VII'};
+const FUNCTION_MAP = {
+  'I':'tonic — home base, feels resolved', 'i':'tonic — home base, feels resolved',
+  'vi':'tonic substitute — related to the tonic, softer landing', 'VI':'tonic substitute — related to the tonic, softer landing',
+  'iii':'tonic-ish — weak, often a passing chord', 'III':'relative major — bright lift within a minor key',
+  'IV':'subdominant — moves away from home, builds motion', 'iv':'subdominant — moves away from home, builds motion',
+  'ii':'subdominant — sets up the dominant', 'ii°':'subdominant, unstable — usually resolves quickly',
+  'V':'dominant — creates tension that pulls back to the tonic', 'v':'dominant (minor) — weaker pull than a major V, common in natural minor',
+  'vii°':'dominant substitute — strong pull to the tonic', 'VII':'borrowed brightness — common in rock/pop minor-key progressions'
+};
+
+let audioFileBuffer = null;
+
+async function handleFileUpload(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  document.getElementById('uploadPrompt').style.display='none';
+  document.getElementById('analyzeProgress').style.display='block';
+  document.getElementById('analyzeResults').style.display='none';
+  setProgress(5, 'Decoding audio…');
+
+  const arrayBuf = await file.arrayBuffer();
+  const ctx = new (window.AudioContext||window.webkitAudioContext)();
+  let audioBuffer;
+  try{
+    audioBuffer = await ctx.decodeAudioData(arrayBuf);
+  }catch(err){
+    setProgress(0,'Could not decode this file — try an MP3 or WAV.');
+    return;
+  }
+  setProgress(15,'Extracting frequency content…');
+  await nextFrame();
+
+  const data = audioBuffer.numberOfChannels>1
+    ? mixToMono(audioBuffer)
+    : audioBuffer.getChannelData(0);
+  const sampleRate = audioBuffer.sampleRate;
+  const maxSeconds = Math.min(90, audioBuffer.duration); // cap for browser performance
+  const totalSamples = Math.floor(maxSeconds*sampleRate);
+
+  const FRAME = 4096;
+  const frames = [];
+  let pos = 0;
+  const totalFrames = Math.ceil(totalSamples/FRAME);
+  let fi=0;
+  setProgress(25,'Computing chroma (pitch-class) vectors…');
+  await nextFrame();
+
+  while(pos+FRAME <= totalSamples){
+    const slice = data.subarray(pos, pos+FRAME);
+    frames.push(chromaForFrame(slice, sampleRate));
+    pos += FRAME;
+    fi++;
+    if(fi % 20 === 0){
+      setProgress(25 + Math.round(45*fi/totalFrames), 'Computing chroma (pitch-class) vectors…');
+      await nextFrame();
+    }
+  }
+
+  setProgress(75,'Detecting key…');
+  await nextFrame();
+  const totalChroma = new Array(12).fill(0);
+  frames.forEach(f=>f.forEach((v,i)=>totalChroma[i]+=v));
+  const key = detectKey(totalChroma);
+
+  setProgress(85,'Matching chords…');
+  await nextFrame();
+  // group frames into ~1s segments, then majority-vote the matched chord to smooth flicker
+  const framesPerSec = sampleRate/FRAME;
+  const segLen = Math.max(1, Math.round(framesPerSec)); // ~1 second per segment
+  const segments = [];
+  for(let s=0; s<frames.length; s+=segLen){
+    const group = frames.slice(s, s+segLen);
+    const avg = new Array(12).fill(0);
+    group.forEach(f=>f.forEach((v,i)=>avg[i]+=v));
+    const sum = avg.reduce((a,b)=>a+b,0)||1;
+    for(let i=0;i<12;i++) avg[i]/=sum;
+    const m = matchChord(avg);
+    segments.push({time: s/framesPerSec, ...m});
+  }
+
+  setProgress(95,'Smoothing timeline…');
+  await nextFrame();
+  // merge consecutive identical chords into ranges
+  const merged = [];
+  segments.forEach(seg=>{
+    const last = merged[merged.length-1];
+    if(last && last.root===seg.root && last.quality===seg.quality){
+      last.end = seg.time+1;
+    } else {
+      merged.push({start:seg.time, end:seg.time+1, root:seg.root, quality:seg.quality});
+    }
+  });
+  // drop segments shorter than 1.5s (likely noise) by folding into neighbor
+  const cleaned = merged.filter(m=>(m.end-m.start)>=1.2);
+
+  setProgress(100,'Done');
+  await nextFrame();
+  renderAnalysis(key, cleaned.length?cleaned:merged);
+}
+
+function mixToMono(buf){
+  const len = buf.length;
+  const out = new Float32Array(len);
+  for(let c=0;c<buf.numberOfChannels;c++){
+    const ch = buf.getChannelData(c);
+    for(let i=0;i<len;i++) out[i]+=ch[i]/buf.numberOfChannels;
+  }
+  return out;
+}
+function nextFrame(){ return new Promise(r=>setTimeout(r,0)); }
+function setProgress(pct, label){
+  document.getElementById('analyzeProgressFill').style.width=pct+'%';
+  document.getElementById('progressStageText').textContent=label;
+}
+
+function renderAnalysis(key, segments){
+  document.getElementById('analyzeProgress').style.display='none';
+  document.getElementById('uploadPrompt').style.display='block';
+  document.getElementById('analyzeResults').style.display='block';
+
+  const keyName = NOTE_NAMES[key.root] + (key.mode==='major'?' major':' minor');
+  document.getElementById('detectedKey').textContent = keyName;
+
+  const degreeMap = key.mode==='major' ? MAJOR_DEGREES : MINOR_DEGREES;
+  const timeline = document.getElementById('chordTimeline');
+  timeline.innerHTML='';
+  const explainSeen = new Set();
+  let explainHtml = `<p>Estimated key: <b style="color:var(--ivory);">${keyName}</b> (found by comparing the song's overall pitch-class content against known major/minor key profiles).</p><ul style="padding-left:20px; margin:10px 0 0;">`;
+
+  segments.forEach(seg=>{
+    const chordName = NOTE_NAMES[seg.root] + (seg.quality==='min'?'m':'');
+    const deg = ((seg.root - key.root)+12)%12;
+    const roman = degreeMap[deg] || (seg.quality==='min' ? deg+'° (chromatic)' : deg+' (chromatic)');
+    const chip = document.createElement('div');
+    chip.className='tl-chip';
+    chip.innerHTML = `<div class="cn">${chordName}</div><div class="ct">${seg.start.toFixed(0)}s–${seg.end.toFixed(0)}s</div><div class="cf">${roman}</div>`;
+    chip.onclick = ()=>{
+      const known = CHORDS[chordName] || CHORDS[chordName.replace('m','')+ (seg.quality==='min'?'m':'')];
+      if(CHORDS[chordName]) drawFretboard(chordName);
+    };
+    timeline.appendChild(chip);
+
+    const key2 = chordName+roman;
+    if(!explainSeen.has(key2) && FUNCTION_MAP[roman]){
+      explainSeen.add(key2);
+      explainHtml += `<li><b style="color:var(--brass-bright);">${chordName}</b> functions as <b>${roman}</b> in ${keyName} — ${FUNCTION_MAP[roman]}.</li>`;
+    }
+  });
+  explainHtml += '</ul>';
+  document.getElementById('functionExplain').innerHTML = explainHtml;
 }
 </script>
 </body>
